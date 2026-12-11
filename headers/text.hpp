@@ -4,7 +4,7 @@
 #include <fstream>
 
 struct Text {
-  const char *filePath;
+  std::string filePath;
   std::vector<std::string> lines;
   Text();
   bool extractLinesFromFile();

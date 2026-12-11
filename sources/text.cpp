@@ -45,12 +45,13 @@ void Text::joinLines(std::string &text) const {
 
 bool Text::writeToFile() const {
   std::ofstream file(filePath);
+  if(!file.is_open()) {
+    return false;
+  }
+
   std::string text;
   joinLines(text);
-  bool isOpen = file.is_open();
-  if(isOpen) {
-    file << text;
-    file.close();
-  }
-  return isOpen;
+  file << text;
+  file.close();
+  return !file.fail();
 }

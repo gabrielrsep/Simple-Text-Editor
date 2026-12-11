@@ -1,5 +1,5 @@
 #pragma once
-#include <ncurses.h>
+#include <ncurses/ncurses.h>
 #include <string>
 
 namespace UI {
@@ -7,6 +7,7 @@ namespace UI {
   enum WindowID { CONTENT, INFO_BAR };
   struct InfoData {
     size_t chars, line;
+    bool modified;
     InfoData();
   };
   WINDOW* createContentPad();

@@ -1,5 +1,7 @@
 #include <ctype.h>
 #include <cassert>
+#include <string_view>
+#include <utility>
 
 #include "headers/text.hpp"
 #include "headers/Cursor.hpp"
@@ -13,6 +15,13 @@ using UI::getWindow;
 enum KeyMap {
   DELETE = 127
 };
+
+int normalizeInput(int input) {
+  if(input == KEY_BACKSPACE || input == CTRL_KEY('h')) {
+    return DELETE;
+  }
+  return input;
+}
 
 void onExit() {
   UI::clear();
@@ -47,7 +56,7 @@ void fromBuffer(string &data) {
   int cury = getcury(content);
 
   while (input != '\n') {
-    input = wgetch(content);
+    input = normalizeInput(wgetch(content));
     if(isprint(input)) {
       data += (char) input;
       waddch(content, input);
@@ -61,6 +70,32 @@ void fromBuffer(string &data) {
     }
     wrefresh(content);
   }
+}
+
+int promptStatus(const string &message) {
+  WINDOW *status = newwin(1, UI::screenCols, UI::screenRows - 1, 0);
+  if(status == nullptr) {
+    return ERR;
+  }
+
+  wattron(status, A_REVERSE);
+  waddnstr(status, message.c_str(), UI::screenCols - 1);
+  wattroff(status, A_REVERSE);
+  wrefresh(status);
+  int input = wgetch(status);
+  delwin(status);
+  UI::updateInfoData();
+  return input;
+}
+
+bool saveDocument(Text &text, UI::InfoData &infoData) {
+  if(!text.writeToFile()) {
+    promptStatus("Save failed. Press any key to continue.");
+    return false;
+  }
+
+  infoData.modified = false;
+  return true;
 }
 
 int main(int argc, const char **argv) {
@@ -86,7 +121,8 @@ int main(int argc, const char **argv) {
       string fileName;
       fileName.reserve(200);
       fromBuffer(fileName);
-      text.filePath = fileName.c_str();
+      text.filePath = std::move(fileName);
+      infoData.modified = true;
       werase(contentPad);
       refreshContent();
     } break;
@@ -106,6 +142,7 @@ int main(int argc, const char **argv) {
         contentPad = UI::createContentPad(lines.size());
         printLines(lines, 0);
       } else {
+        infoData.modified = true;
         contentPad = UI::createContentPad();
       }
       refreshContent();
@@ -115,12 +152,30 @@ int main(int argc, const char **argv) {
   UI::refreshInfoBar();
   
   while (1) {
-    int input = wgetch(contentPad);
+    int input = normalizeInput(wgetch(contentPad));
     string &line = cursor.currentLine();
 
     switch (input) {
       case 27:
-        return EXIT_SUCCESS;
+        if(!infoData.modified) {
+          return EXIT_SUCCESS;
+        }
+        while(true) {
+          int response = promptStatus("Unsaved changes: save (y), discard (n), cancel (c)?");
+          if(response == 'y' || response == 'Y') {
+            if(saveDocument(text, infoData)) {
+              return EXIT_SUCCESS;
+            }
+            break;
+          }
+          if(response == 'n' || response == 'N') {
+            return EXIT_SUCCESS;
+          }
+          if(response == 'c' || response == 'C' || response == 27 || response == ERR) {
+            break;
+          }
+        }
+        break;
 
       case KEY_UP:
         cursor.moveUp();
@@ -148,6 +203,7 @@ int main(int argc, const char **argv) {
         cursor.x = 0;
         printLines(lines, cursor.y - 1);
         infoData.chars++;
+        infoData.modified = true;
       } break;
 
       case DELETE:
@@ -172,6 +228,7 @@ int main(int argc, const char **argv) {
             cursor.moveLeft();
           }
           infoData.chars--;
+          infoData.modified = true;
         }
         break;
       
@@ -184,7 +241,7 @@ int main(int argc, const char **argv) {
         break;
       
       case CTRL_KEY('s'):
-        text.writeToFile();
+        saveDocument(text, infoData);
       break;
 
       default:
@@ -196,6 +253,7 @@ int main(int argc, const char **argv) {
           waddstr(contentPad, line.c_str());
           cursor.moveRigth();
           infoData.chars++;
+          infoData.modified = true;
         }
     }
 

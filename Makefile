@@ -1,18 +1,26 @@
-LIBS=-lncurses
-HEADERS=headers
-SOURCE=sources
-OUT=out
+CXX = g++
+LIBS = -lncursesw
+HEADERS = headers
+SOURCE = sources
+OUT = out
 
-SOURCE_FILES=${wildcard ${SOURCE}/*.cpp}
-O_FILES=${patsubst $(SOURCE)/%.cpp, $(OUT)/%.o, ${SOURCE_FILES}}
+FLAGS = -g -Wall -I$(HEADERS) -DNCURSES_WIDECHAR
 
-FLAGS=-g -Wall
+SOURCE_FILES = $(wildcard $(SOURCE)/*.cpp)
+O_FILES = $(patsubst $(SOURCE)/%.cpp, $(OUT)/%.o, $(SOURCE_FILES))
 
-screen: ${O_FILES} screen.cpp
-	g++ ${FLAGS} screen.cpp ${LIBS} -o $@ ${O_FILES} -I${HEADERS}
+.PHONY: all clean
 
-${OUT}/%.o: ${SOURCE}/%.cpp
-	g++ ${FLAGS} -c $< -o $@
+all: screen
+
+screen: $(O_FILES) screen.cpp | $(OUT)
+	$(CXX) $(FLAGS) screen.cpp $(O_FILES) -o $@ $(LIBS)
+
+$(OUT)/%.o: $(SOURCE)/%.cpp | $(OUT)
+	$(CXX) $(FLAGS) -c $< -o $@
+
+$(OUT):
+	mkdir -p $(OUT)
 
 clean:
-	rm ${OUT}/* screen
+	rm -rf $(OUT) screen

@@ -7,7 +7,7 @@ static UI::InfoData infoData;
 
 int UI::screenCols, UI::screenRows;
 
-UI::InfoData::InfoData(): chars(0), line(0) {}
+UI::InfoData::InfoData(): chars(0), line(0), modified(false) {}
 
 void iUpdateInfoData(bool refresh) {
   using UI::getWindow, UI::refreshInfoBar, UI::INFO_BAR;
@@ -16,6 +16,7 @@ void iUpdateInfoData(bool refresh) {
   WINDOW *infoBar = getWindow(INFO_BAR);
   wmove(infoBar, 0, initInfoData);
   wclrtoeol(infoBar);
+  waddstr(infoBar, infoData.modified ? "* " : "  ");
   waddstr(infoBar, to_string(infoData.chars).c_str());
   waddch(infoBar, '\t');
   waddstr(infoBar, to_string(infoData.line).c_str());
@@ -52,7 +53,7 @@ WINDOW* UI::createContentPad(size_t lines) {
 }
 
 void UI::createInfoBar(std::string_view fileName) {
-  WINDOW *container = newwin(1, 28, screenRows - 1, 0);
+  WINDOW *container = newwin(1, screenCols, screenRows - 1, 0);
   wattron(container, A_REVERSE);
   waddch(container, '"');
   waddstr(container, fileName.data());
